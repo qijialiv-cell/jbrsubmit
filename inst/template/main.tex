@@ -1,0 +1,72 @@
+% ============================================================================
+%  Journal of Business Research: anonymised manuscript
+%  Put your title and keywords here. Write the paper in the numbered files.
+%  No author names in this file or the numbered files (double anonymised review).
+% ============================================================================
+\documentclass[12pt,letterpaper]{article}
+
+\newcommand{\papertitle}{Your concise and informative article title}
+\newcommand{\paperkeywords}{keyword one; keyword two; keyword three; keyword four}
+
+% ---- Layout for the Overleaf preview. The Word layout is set separately. -----
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{mathptmx}
+\usepackage{setspace}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[american]{babel}
+\usepackage{csquotes}
+\usepackage[style=apa,backend=biber,natbib=true]{biblatex}   % APA 7
+\addbibresource{references.bib}
+\usepackage[hidelinks]{hyperref}
+\doublespacing
+
+% Numbers appendix items A.1, A.2, ... Use \appendixnumbering{B} for Appendix B.
+\newcommand{\appendixnumbering}[1]{%
+  \setcounter{table}{0}\setcounter{figure}{0}\setcounter{equation}{0}%
+  \renewcommand{\thetable}{#1.\arabic{table}}%
+  \renewcommand{\thefigure}{#1.\arabic{figure}}%
+  \renewcommand{\theequation}{#1.\arabic{equation}}}
+
+% Notes under a table
+\newcommand{\tablenote}[1]{{\par\noindent\singlespacing\footnotesize #1\par}}
+
+\title{\papertitle}
+\author{}
+\date{}
+
+\begin{document}
+
+\maketitle
+\begin{abstract}
+\input{00-abstract}
+\end{abstract}
+\noindent\textbf{Keywords:} \paperkeywords
+
+\newpage
+\begin{center}\textbf{\papertitle}\end{center}
+
+\input{01-introduction}
+\input{02-theory}
+\input{03-method}
+\input{04-results}
+\input{05-discussion}
+\input{06-conclusion}
+\input{07-ai-declaration}
+
+\newpage
+\printbibliography[title=References]
+
+\newpage
+\input{08-tables}
+
+\newpage
+\input{09-figures}
+
+\newpage
+\input{10-appendix}
+
+\end{document}
