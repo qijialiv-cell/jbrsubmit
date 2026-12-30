@@ -1,0 +1,13 @@
+---
+title: "Highlights"
+output:
+  jbrsubmit::jbr_word:
+    number_sections: false
+    check: false
+---
+
+<!-- 3 to 5 bullets, each at most 85 characters including spaces, one line each. -->
+
+- State your main finding in one short, plain sentence.
+- State a second finding or the mechanism behind it.
+- State what managers or theory gain from the study.

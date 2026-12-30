@@ -1,0 +1,62 @@
+---
+# TITLE PAGE: uploaded separately, never sent to reviewers.
+title: "Your concise and informative article title"
+authors:
+  - name: "First Author"
+    marks: "a,*"
+  - name: "Second Author"
+    marks: "b"
+affiliations:
+  - mark: "a"
+    address: "Department, Institution, Street, City, Postal code, Country"
+  - mark: "b"
+    address: "Department, Institution, Street, City, Postal code, Country"
+corresponding:
+  name: "First Author"
+  address: "Full postal address, Country"
+  email: "first.author@example.org"
+output:
+  jbrsubmit::jbr_word:
+    number_sections: false
+    check: false
+---
+
+```{r setup, include=FALSE}
+m <- rmarkdown::metadata
+```
+
+::: {custom-style="Author"}
+`r paste(vapply(m$authors, function(a) paste0(a$name, "^", gsub("*", "\\*", a$marks, fixed = TRUE), "^"), ""), collapse = ", ")`
+:::
+
+```{r affiliations, echo=FALSE, results='asis'}
+for (a in m$affiliations)
+  cat('::: {custom-style="Author"}\n^', a$mark, "^ ", a$address, "\n:::\n\n", sep = "")
+```
+
+::: {custom-style="First Paragraph"}
+\* **Corresponding author:** `r m$corresponding$name`, `r m$corresponding$address`. Email: `r m$corresponding$email`
+:::
+
+# Acknowledgments
+
+Thank anyone who helped with the research, language or proofreading, or delete this section.
+
+# Funding
+
+This research did not receive any specific grant from funding agencies in the public, commercial, or not-for-profit sectors.
+
+<!-- If funded, use this form instead:
+Funding: This work was supported by the [Funder] [grant number xxxx]. -->
+
+# Declaration of competing interests
+
+Complete Elsevier's declarations tool (https://declarations.elsevier.com/) and upload the Word file it gives you. Then delete this section.
+
+# CRediT author statement
+
+**First Author:** Conceptualization, Methodology, Formal analysis, Writing -- original draft. **Second Author:** Supervision, Writing -- review and editing.
+
+# Data availability
+
+State where the data are deposited, or explain why they cannot be shared.

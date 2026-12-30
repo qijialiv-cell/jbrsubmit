@@ -1,0 +1,149 @@
+---
+# Press Knit to make the Word file.
+# ANONYMISED MANUSCRIPT: no names, affiliations, funding or thanks in this file.
+title: "Your concise and informative article title"
+abstract: |
+  State the purpose of the paper in one or two sentences. Outline the basic
+  procedures you followed. Report the main findings, with their statistical
+  significance where it applies, and the principal conclusions. Say what is new
+  and important about the study. Avoid references and uncommon abbreviations.
+  The limit is 150 words, and Knit counts them for you.
+keywords: [keyword one, keyword two, keyword three, keyword four]
+bibliography: references.bib
+output: jbrsubmit::jbr_word
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = FALSE, message = FALSE, warning = FALSE,
+  fig.path = "figures/", dev = c("png", "pdf"), dpi = 300,
+  fig.width = 6.5, fig.height = 4
+)
+options(knitr.kable.NA = "")
+```
+
+**Keywords:** `r paste(rmarkdown::metadata$keywords, collapse = "; ")`
+
+\newpage
+
+::: {custom-style="Title"}
+`r rmarkdown::metadata$title`
+:::
+
+# Introduction
+
+Write the introduction here. Cite in parentheses like this [@podsakoff2003], cite several works together [@fornell1981; @hair2019], or name the authors in the sentence: @fornell1981 propose a test of discriminant validity. Add a page number like this [@fornell1981, p. 41].
+
+A blank line starts a new paragraph. The indents, font and double spacing are applied for you.
+
+# Theory and hypotheses {#theory}
+
+## First construct
+
+Refer to other sections by number: see Section \@ref(theory). Present hypotheses as block quotes:
+
+> **H1.** Construct A is positively related to construct B.
+
+## Second construct
+
+### A third-level heading
+
+Use third-level headings only where you need them.
+
+# Method {#method}
+
+## Sample and procedure
+
+Describe the sample and the procedure. For research with human participants, state the ethical approval, its date and reference number, and how informed consent was obtained. Leave out the name of the institution in this file.
+
+## Measures and model
+
+Write equations in LaTeX, exactly as you would in a .tex file. They become editable Word equations. Equation \@ref(eq:model) shows the model.
+
+\begin{equation}
+Y_i = \beta_0 + \beta_1 X_i + \beta_2 M_i + \varepsilon_i
+(\#eq:model)
+\end{equation}
+
+Inline mathematics such as $\beta_1 > 0$ also works.
+
+# Results
+
+Table \@ref(tab:descriptives) reports the descriptive statistics, and Figure \@ref(fig:main-effect) shows the main effect. You can also print numbers straight from R, so the text always matches the analysis: the sample size is `r nrow(mtcars)`.
+
+# General discussion
+
+## Theoretical implications
+
+## Managerial implications
+
+## Limitations and future research
+
+# Conclusion
+
+# Declaration of generative AI and AI-assisted technologies in the manuscript preparation process {-}
+
+<!-- Delete this whole section if you have nothing to declare. -->
+
+During the preparation of this work the author(s) used [NAME OF TOOL/SERVICE] to [REASON]. After using this tool/service, the author(s) reviewed and edited the content as needed and take(s) full responsibility for the content of the published article.
+
+\newpage
+
+# References {-}
+
+::: {#refs}
+:::
+
+\newpage
+
+<!-- TABLES: one per page, in the order they are first mentioned. -->
+
+```{r descriptives}
+# PLACEHOLDER using R's built-in mtcars data. Replace it with your own results.
+vars <- mtcars[, c("mpg", "hp", "wt")]
+r <- round(cor(vars), 2)
+r[upper.tri(r, diag = TRUE)] <- NA
+tab <- data.frame(
+  Variable = c("1. Fuel economy", "2. Horsepower", "3. Weight"),
+  Mean = colMeans(vars), SD = sapply(vars, sd),
+  `1` = r[, 1], `2` = r[, 2], check.names = FALSE, row.names = NULL
+)
+knitr::kable(tab, digits = 2, align = "lrrrr",
+             caption = "Descriptive statistics and correlations.")
+```
+
+::: {custom-style="Table Note"}
+*Note.* Placeholder data. *N* = `r nrow(mtcars)`. Put significance notes here.
+:::
+
+\newpage
+
+<!-- FIGURES: one per page. Knit also saves numbered copies in the figures folder. -->
+
+```{r main-effect, fig.cap="Main effect of X on Y. Explain any symbols or abbreviations here."}
+# PLACEHOLDER using R's built-in mtcars data. Replace it with your own figure.
+par(mar = c(4.5, 4.5, 0.5, 0.5), las = 1)
+plot(mpg ~ wt, data = mtcars, pch = 16, xlab = "Construct X", ylab = "Construct Y")
+abline(lm(mpg ~ wt, data = mtcars), lwd = 2)
+```
+
+\newpage
+
+# Appendix A. Measurement items {-}
+
+<!-- Delete this section if you have no appendix. Number appendix items by hand. -->
+
+Appendix items use their own numbering: Table A.1, Fig. A.1 and Eq. (A.1).
+
+::: {custom-style="Table Caption"}
+Table A.1: Measurement items and factor loadings.
+:::
+
+| Item | Wording | Loading |
+|:-----|:-------------------------------------|--------:|
+| A1   | Replace with the wording of the item | 0.00 |
+| A2   | Replace with the wording of the item | 0.00 |
+
+$$
+AVE = \frac{\sum_{i=1}^{k} \lambda_i^2}{k} \qquad \text{(A.1)}
+$$

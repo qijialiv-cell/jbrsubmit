@@ -1,0 +1,13 @@
+---
+title: "Author biographies"
+output:
+  jbrsubmit::jbr_word:
+    number_sections: false
+    check: false
+---
+
+<!-- At most 100 words per author. Upload each photograph as a separate file. -->
+
+**First Author** is a [position] at [institution]. Describe research interests and main publications.
+
+**Second Author** is a [position] at [institution]. Describe research interests and main publications.
