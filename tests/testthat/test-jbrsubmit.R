@@ -1,0 +1,144 @@
+new_paper <- function(...) {
+  p <- tempfile("paper")
+  suppressMessages(capture.output(create_manuscript(p, ...)))
+  p
+}
+build <- function(...) suppressWarnings(suppressMessages(build_submission(...)))
+add   <- function(p, file, text) cat(text, file = file.path(p, file), append = TRUE)
+word  <- function(p) {
+  f <- tempfile(fileext = ".txt")
+  rmarkdown::pandoc_convert(normalizePath(file.path(p, "submission", "Manuscript_anonymised.docx")),
+                            to = "plain", output = f, options = c("--wrap=none", "--quiet"))
+  gsub("\u00a0", " ", paste(readLines(f, encoding = "UTF-8"), collapse = "\n"))   # non-breaking spaces
+}
+
+test_that("a new manuscript is created and nothing is overwritten", {
+  p <- new_paper()
+  expect_true(all(file.exists(file.path(p, c("main.tex", "01-introduction.tex", "references.bib", "build.R")))))
+  expect_length(list.files(p, "\\.Rproj$"), 1)
+  expect_error(create_manuscript(p), "not empty")
+})
+
+test_that("the untouched template builds with nothing to fix", {
+  skip_if_not(rmarkdown::pandoc_available("3.0"))
+  p <- new_paper()
+  wd <- getwd()
+  r <- build(p)
+  expect_false("WARNING" %in% r$status)
+  expect_setequal(list.files(file.path(p, "submission")),
+                  c("Manuscript_anonymised.docx", "Title_page.docx", "Highlights.docx",
+                    "Biographies.docx", "Figure_1.png"))
+  expect_length(list.files(p, "^_"), 0)
+  expect_equal(getwd(), wd)
+  txt <- word(p)
+  expect_match(txt, "Fornell and Larcker (1981) propose", fixed = TRUE)
+  expect_match(txt, "Table A.1 in Appendix A", fixed = TRUE)
+  expect_match(txt, "Equation (1) shows", fixed = TRUE)
+})
+
+test_that("an Overleaf zip can be built directly", {
+  skip_if_not(rmarkdown::pandoc_available("3.0"))
+  p <- new_paper(overleaf_zip = TRUE)
+  unlink(p, recursive = TRUE)
+  expect_false("WARNING" %in% build(paste0(p, ".zip"))$status)
+  expect_true(file.exists(file.path(p, "submission", "Manuscript_anonymised.docx")))
+  expect_error(build_submission(paste0(p, ".zip")), "already exists")
+})
+
+test_that("problems are reported", {
+  skip_if_not(rmarkdown::pandoc_available("3.0"))
+  p <- new_paper()
+  add(p, "03-method.tex", paste("\n\\mystery{lost} \\ref{tab:nothing} by First Author \\citep{ghost2020}",
+                                "\\begin{tikzpicture}\\draw (0,0) -- (1,1);\\end{tikzpicture}"))
+  add(p, "00-abstract.tex", paste(rep("word", 150), collapse = " "))
+  fix <- build(p)
+  fix <- paste(paste(fix$topic, fix$found)[fix$status == "WARNING"], collapse = "\n")
+  for (x in c("mystery", "tab:nothing", "First Author", "ghost2020", "tikzpicture", "Abstract"))
+    expect_match(fix, x, fixed = TRUE)
+})
+
+test_that("PDF figures are converted for Word", {
+  skip_if_not(rmarkdown::pandoc_available("3.0"))
+  skip_if_not_installed("pdftools")
+  p <- new_paper()
+  grDevices::pdf(file.path(p, "vector.pdf")); graphics::plot(1); grDevices::dev.off()
+  add(p, "09-figures.tex", "\n\\begin{figure}\\includegraphics{vector}\\caption{V.}\\label{fig:v}\\end{figure}\n")
+  add(p, "04-results.tex", "\nSee \\autoref{fig:v}.\n")
+  expect_false("WARNING" %in% build(p)$status)
+  expect_true(all(file.exists(file.path(p, "submission", c("Figure_2.pdf", "Figure_2.png")))))
+  expect_match(word(p), "See Figure 2.", fixed = TRUE)
+})
+
+knit <- function(file) {               # like RStudio's Knit button: run in the file's folder
+  old <- setwd(dirname(file)); on.exit(setwd(old))
+  said <- character()
+  suppressMessages(withCallingHandlers(
+    rmarkdown::render(basename(file), quiet = TRUE, envir = new.env()),
+    warning = function(w) { said <<- c(said, conditionMessage(w)); invokeRestart("muffleWarning") }))
+  paste(said, collapse = "\n")
+}
+draft <- function(name = "paper") {
+  d <- tempfile("rmd"); dir.create(d)
+  rmarkdown::draft(file.path(d, paste0(name, ".Rmd")), "jbr-manuscript", "jbrsubmit", edit = FALSE)
+  file.path(d, name, paste0(name, ".Rmd"))
+}
+
+test_that("the R Markdown template knits without warnings", {
+  skip_if_not(rmarkdown::pandoc_available("3.0"))
+  f <- draft()
+  expect_equal(knit(f), "")
+  expect_true(all(file.exists(file.path(dirname(f), c("JBR_report.html", "figures/Figure_1.png", "figures/Figure_1.pdf")))))
+  txt <- gsub("\u00a0", " ", docx_text(sub("Rmd$", "docx", f)))
+  expect_match(txt, "Fornell and Larcker (1981) propose", fixed = TRUE)
+  expect_match(txt, "Table 1 reports", fixed = TRUE)
+  expect_equal(lengths(regmatches(txt, gregexpr("Fornell, C., & Larcker", txt))), 1)
+  for (x in c("title-page", "highlights", "biographies")) {
+    knit(file.path(dirname(f), paste0(x, ".Rmd")))
+    expect_true(file.exists(file.path(dirname(f), paste0(x, ".docx"))))
+  }
+})
+
+test_that("Knit warns about problems but still makes the Word file", {
+  skip_if_not(rmarkdown::pandoc_available("3.0"))
+  f <- draft()
+  x <- readLines(f)
+  x <- sub("^Table \\\\@ref\\(tab:descriptives\\) reports", "First Author [@ghost2020] reports", x)
+  x <- sub("^keywords: .*", "keywords: [trust, love and hate]", x)
+  writeLines(x, f)
+  add(dirname(f), "highlights.Rmd", paste0("\n- ", strrep("long ", 20), "\n"))
+  add(dirname(f), "biographies.Rmd", paste0("\n\n**Long Bio** ", strrep("word ", 120), "\n"))
+  msg <- knit(f)
+  for (p in c("Found in the manuscript: First Author", "Never mentioned: Table 1", "Not in the .bib file: ghost2020",
+              "99 characters", "2 keywords", "Add at least 2", "love and hate", "Long Bio: 122 words"))
+    expect_match(msg, p, fixed = TRUE)
+  expect_true(file.exists(sub("Rmd$", "docx", f)))
+})
+
+test_that("a file name with a space works", {
+  skip_if_not(rmarkdown::pandoc_available("3.0"))
+  f <- draft("my paper")
+  expect_equal(knit(f), "")
+  expect_true(all(file.exists(file.path(dirname(f), c("my-paper.docx", "JBR_report.html", "figures/Figure_1.png")))))
+})
+
+test_that("each broken rule gives an R warning, and a report is written", {
+  skip_if_not(rmarkdown::pandoc_available("3.0"))
+  p <- new_paper()
+  m <- readLines(file.path(p, "main.tex"))
+  m <- sub("(\\\\newcommand\\{\\\\paperkeywords\\}).*", "\\1{a; b; c; d; e; f; g; h}", m)
+  writeLines(m, file.path(p, "main.tex"))
+  add(p, "00-abstract.tex", strrep("word ", 150))
+  add(p, "02-theory.tex", strrep(paste0("\n\n", strrep("Lorem ipsum dolor sit amet. ", 60)), 60))
+  unlink(file.path(p, c("references.bib", "06-conclusion.tex")))
+  got <- testthat::capture_warnings(suppressMessages(build_submission(p)))
+  for (x in c("Abstract: 209 words", "At most 150 words", "Keywords: 8 keywords", "Remove at least 2", "Length: pages",
+              "Length: words", "reference file not found", "06-conclusion.tex"))
+    expect_true(any(grepl(x, got, fixed = TRUE)), label = x)
+  expect_true(file.exists(file.path(p, "submission", "Manuscript_anonymised.docx")))
+  expect_match(paste(readLines(file.path(p, "JBR_report.html")), collapse = "\n"), "209 words", fixed = TRUE)
+})
+
+test_that("the guide is shown", {
+  expect_message(jbr_help(), "create_manuscript")
+  expect_message(.onAttach(), "jbr_help", class = "packageStartupMessage")
+})
