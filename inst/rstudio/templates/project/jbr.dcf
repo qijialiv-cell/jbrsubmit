@@ -1,0 +1,10 @@
+Binding: create_manuscript
+Title: JBR manuscript (LaTeX to Word)
+Subtitle: Journal of Business Research template
+Caption: Create a JBR manuscript
+OpenFiles: README.md, build.R
+
+Parameter: overleaf_zip
+Widget: CheckboxInput
+Label: Also make a zip file for Overleaf
+Default: On
