@@ -1,0 +1,5 @@
+name: JBR manuscript (Word)
+description: >
+  Journal of Business Research manuscript, title page, highlights and
+  biographies. Press Knit to make the Word files.
+create_dir: true
