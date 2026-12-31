@@ -32,6 +32,8 @@ Paste each section into its file, replace `references.bib`, and add your images 
 - TikZ drawings cannot be converted: save them as PDF and include them as images.
 - Merged table cells (`\multicolumn`, `\multirow`) are flattened, so check those tables.
 - `\citep` and `\citet` work. Avoid `\citeauthor`, which also prints the year in Word.
+- Tables and figures all move to the end of the Word file, and the text keeps "[Insert Table 1 about here]". Put `\insertabout{Table~\ref{tab:x}}` where that line should go.
+- In Overleaf, write `\begin{table}[H]` and `\begin{figure}[H]` to stop them from floating.
 - Use `\tablenote{...}` for notes under a table, and `\appendixnumbering{B}` to start Appendix B.
 - A company name with "&" cited in a sentence, such as Johnson & Johnson (2020), appears with "and" in Word. Correct it at the end.
 - Also upload the Word file from Elsevier's declarations tool (https://declarations.elsevier.com/) and the author photographs.
