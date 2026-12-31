@@ -18,6 +18,23 @@ end
 
 local function first_word(p) return p.content[1] and p.content[1].t == "Str" and p.content[1].text or "" end
 
+-- Pandoc 3.7 and later keep the LaTeX environment around display maths; earlier
+-- versions remove it. Bring both to the same form: bare maths, or "aligned" etc.
+local inner = { align = "aligned", flalign = "aligned", eqnarray = "aligned", alignat = "aligned",
+                gather = "gathered", multline = "gathered" }
+local function bare(m)
+  if m.mathtype ~= "DisplayMath" then return nil end
+  local env, body = m.text:match("^%s*\\begin{(%a+)%*?}(.*)\\end{%a+%*?}%s*$")
+  if env == "alignat" then body = body:gsub("^%s*{%d+}", "") end
+  if env == "eqnarray" then body = body:gsub("&%s*([=<>]+)%s*&", "&%1") end
+  if env == "equation" or env == "displaymath" then
+    m.text = body
+  elseif inner[env] then
+    m.text = "\\begin{" .. inner[env] .. "}" .. body .. "\\end{" .. inner[env] .. "}"
+  else return nil end
+  return m
+end
+
 local function scan(doc)               -- reads the paper in order, collecting labels
   local letter, n = nil, {}
   local function add(id, k)
@@ -210,6 +227,7 @@ local convert = {
 }
 
 return { { Pandoc = function(doc)
+  doc = doc:walk({ Math = bare })
   scan(doc)
   doc = doc:walk({ Cite = function(c) c.content = {}; return c end })
   return doc:walk({ Div = convert.Div })
