@@ -1,3 +1,8 @@
+# jbrsubmit 0.1.1
+
+* Fixed `build_submission()` stopping with "'to' must be a finite number" on recent versions of Pandoc.
+* The check for unmentioned tables and figures works on all supported versions of Pandoc.
+
 # jbrsubmit 0.1.0
 
 * First version, with two ways to write a paper:
