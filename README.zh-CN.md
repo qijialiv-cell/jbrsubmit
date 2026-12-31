@@ -66,6 +66,8 @@ build_submission("path/to/downloaded.zip")
 
 生成的 Word 文件在 `submission` 文件夹中。
 
+**你的 Overleaf 项目必须保持模板的结构：** 所有文件放在同一个文件夹中，包含 `main.tex`、`00-abstract.tex`、`01-introduction.tex`、`references.bib`、`title-page.tex`，各章节文件按编号命名。否则程序会停止，并列出需要在 Overleaf 中修改的地方。
+
 ### 方法二：只用 R Markdown
 
 在 RStudio 中选择 **File > New File > R Markdown > From Template > JBR manuscript (Word)**，写好后点击 **Knit**。
@@ -74,6 +76,7 @@ build_submission("path/to/downloaded.zip")
 
 ## 注意事项
 
+- 再次运行同一命令会替换旧版本。如果你修改过旧版本，它会以 `-backup-` 副本的形式保留。
 - 提交前请通读 Word 文件。任何转换都不可能完美：合并的单元格会被拆开，TikZ 图需要先另存为 PDF。
 - 使用 PDF 图片时，需要先运行 `install.packages("pdftools")`。
 - 页数是估算值，请在 Word 中确认。

@@ -1,3 +1,11 @@
+# jbrsubmit 0.3.0
+
+* `build_submission()` stops at the start when a project does not have the template's structure, and lists what to correct in Overleaf. Use `check_structure = FALSE` to convert it anyway.
+
+# jbrsubmit 0.2.0
+
+* Running `create_manuscript()` or `build_submission()` on the same name again replaces the earlier version. If you had changed it, it is kept as a backup.
+
 # jbrsubmit 0.1.2
 
 * Fixed an error on Windows when a file or folder name contains a space.

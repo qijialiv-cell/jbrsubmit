@@ -66,6 +66,8 @@ build_submission("path/to/downloaded.zip")
 
 The Word files are in the `submission` folder.
 
+**Your Overleaf project must keep the template's structure:** all files in one folder, with `main.tex`, `00-abstract.tex`, `01-introduction.tex`, `references.bib`, `title-page.tex` and numbered section files. Otherwise the package stops and lists what to correct in Overleaf.
+
 ### Way 2: R Markdown only
 
 In RStudio, choose **File > New File > R Markdown > From Template > JBR manuscript (Word)**. Write, then press **Knit**.
@@ -74,6 +76,7 @@ Need a reminder? Run `jbr_help()`.
 
 ## Good to know
 
+- Running the same command again replaces the earlier version. If you had changed it, it is kept as a `-backup-` copy.
 - Read the Word file before you submit. No conversion is perfect: merged table cells are flattened, and TikZ drawings must be saved as PDF first.
 - PDF figures need `install.packages("pdftools")`.
 - The page count is an estimate. Check it in Word.
