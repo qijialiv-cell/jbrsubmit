@@ -9,7 +9,9 @@ build_submission(
   main = "main.tex",
   reference_docx = NULL,
   csl = NULL,
-  open_report = NULL
+  open_report = NULL,
+  overwrite = getOption("jbrsubmit.overwrite", TRUE),
+  check_structure = TRUE
 )
 }
 \arguments{
@@ -24,6 +26,14 @@ citation style. The defaults are JBR's layout and APA 7.}
 \item{open_report}{Open the report in your browser? By default it opens in
 RStudio and interactive R when there are warnings. To turn that off for
 good, set \code{options(jbrsubmit.open_report = FALSE)}.}
+
+\item{overwrite}{When \code{path} is a zip that was unpacked before, replace the
+earlier folder? If you changed anything in it, it is kept as a backup. See
+\code{\link[=create_manuscript]{create_manuscript()}}.}
+
+\item{check_structure}{Stop with an explanation when the project does not
+have the template's structure? \code{FALSE} converts it as it is, and parts may
+be missing in Word.}
 }
 \value{
 Invisibly, a data frame with one row per check: \code{status} ("OK",
@@ -37,9 +47,18 @@ Converts a LaTeX manuscript into the separate Word files the Journal of
 Business Research asks for, then checks them against the journal's rules.
 The conversion follows fixed rules (Pandoc); no AI is involved.
 }
+\section{Structure}{
+
+All files are in one folder. \code{main.tex} joins the numbered section files with
+\verb{\\\\input}. These must exist: \code{main.tex}, \code{00-abstract.tex},
+\code{01-introduction.tex}, \code{references.bib} and \code{title-page.tex}. Otherwise the
+build stops before anything is changed, and the error lists what to correct
+in Overleaf.
+}
+
 \section{Checks}{
 
-Problems never stop the build. Each one is given as an R warning, and all
+Problems with JBR's rules never stop the build. Each one is given as an R warning, and all
 results are saved in \code{JBR_report.html} in the manuscript folder.
 }
 

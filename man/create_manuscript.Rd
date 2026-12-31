@@ -4,13 +4,24 @@
 \alias{create_manuscript}
 \title{Create a new JBR manuscript folder}
 \usage{
-create_manuscript(path, overleaf_zip = FALSE, ...)
+create_manuscript(
+  path,
+  overleaf_zip = FALSE,
+  overwrite = getOption("jbrsubmit.overwrite", TRUE),
+  ...
+)
 }
 \arguments{
-\item{path}{Folder to create. It must be new or empty.}
+\item{path}{Folder to create.}
 
 \item{overleaf_zip}{If \code{TRUE}, also writes a zip file beside the folder,
 ready for Overleaf's New Project > Upload Project.}
+
+\item{overwrite}{Replace an earlier manuscript of the same name, and its zip?
+If you changed anything in it, the earlier version is kept beside the new
+one with "-backup-" and the time in its name. Folders that are not
+manuscripts are never replaced. To be asked for another name instead, use
+\code{FALSE}, or set \code{options(jbrsubmit.overwrite = FALSE)} for good.}
 
 \item{...}{Not used. Needed by RStudio's New Project window.}
 }
