@@ -11,6 +11,7 @@ guide_text <- function() paste(
   "  2. Write, then press Knit.",
   "",
   "Both ways check your paper against JBR's guide and write JBR_report.html.",
+  "Journals: template = \"JBR\" is the default. See journal_templates() for others.",
   "To see this message again: jbr_help()", sep = "\n")
 
 in_red <- function(x) paste(cli::col_red(strsplit(x, "\n")[[1]]), collapse = "\n")

@@ -22,6 +22,15 @@
 #'   have the template's structure? `FALSE` converts it as it is, and parts may
 #'   be missing in Word.
 #'
+#' @param floats Where tables and figures go in Word. `"end"` moves them all
+#'   behind the references, one per page, and leaves "\\[Insert Table 1 about
+#'   here\\]" in the text. `"in_text"` leaves them where they are in LaTeX.
+#'   By default, what the journal asks.
+#'   Those in an appendix always stay there.
+#'
+#' @param template The journal, by its short name. Only `"JBR"` is ready. The
+#'   others are under construction: see [journal_templates()].
+#'
 #' @section Structure:
 #' All files are in one folder. `main.tex` joins the numbered section files with
 #' `\\input`. These must exist: `main.tex`, `00-abstract.tex`,
@@ -48,11 +57,13 @@
 build_submission <- function(path = ".", main = "main.tex",
                              reference_docx = NULL, csl = NULL, open_report = NULL,
                              overwrite = getOption("jbrsubmit.overwrite", TRUE),
-                             check_structure = TRUE) {
+                             check_structure = TRUE, floats = NULL, template = "JBR") {
+  j <- get_journal(template)
+  floats <- match.arg(if (is.null(floats)) j$floats else floats, c("end", "in_text"))
   if (!rmarkdown::pandoc_available("3.0"))
     stop("Pandoc 3.0 or later is needed. Update RStudio, or install it from https://pandoc.org.", call. = FALSE)
-  reference_docx <- normalizePath(if (is.null(reference_docx)) word_file("jbr-reference.docx") else reference_docx, mustWork = TRUE)
-  csl <- normalizePath(if (is.null(csl)) word_file("apa.csl") else csl, winslash = "/", mustWork = TRUE)
+  reference_docx <- normalizePath(if (is.null(reference_docx)) word_file(j$reference_docx) else reference_docx, mustWork = TRUE)
+  csl <- normalizePath(if (is.null(csl)) word_file(j$csl) else csl, winslash = "/", mustWork = TRUE)
 
   old <- setwd(find_manuscript(path, main, overwrite, check_structure))
   on.exit(setwd(old), add = TRUE)
@@ -76,10 +87,13 @@ build_submission <- function(path = ".", main = "main.tex",
   tex  <- expand(main)
   hook <- paste0("\\begin{document}\n",
                  "\\renewcommand{\\appendixnumbering}[1]{\\par APPENDIXMARK-#1\\par}\n",
-                 "\\renewcommand{\\tablenote}[1]{\\par TABLENOTEMARK #1\\par}\n")
+                 "\\renewcommand{\\tablenote}[1]{\\par TABLENOTEMARK #1\\par}\n",
+                 "\\renewcommand{\\insertabout}[1]{\\par FLOATMARK #1\\par}\n")
   on.exit(unlink(c("_paper.tex", "_paper.md", "_paper.Rmd", "_checks.txt")), add = TRUE, after = FALSE)
   work <- c(tex = "_paper.tex", md = "_paper.md", rmd = "_paper.Rmd")
-  save(sub("\\begin{document}", hook, tex, fixed = TRUE), work[["tex"]])
+  # Pandoc drops \\bibliography{} without a trace, and with it the place of the reference list
+  save(gsub("\\\\bibliography\\s*\\{[^}]*\\}", "\\\\printbibliography", sub("\\begin{document}", hook, tex, fixed = TRUE)),
+       work[["tex"]])
 
   # ---- 2. LaTeX to R Markdown --------------------------------------------------
   message("Converting...")
@@ -88,7 +102,7 @@ build_submission <- function(path = ".", main = "main.tex",
     work[["tex"]], from = "latex+raw_tex", output = work[["md"]], wd = ".",
     to = paste0("markdown-simple_tables-multiline_tables-grid_tables",
                 "-fenced_divs-bracketed_spans-implicit_figures+pipe_tables"),
-    options = c("--standalone", "--wrap=none", "--markdown-headings=atx",
+    options = c("--standalone", paste0("--metadata=jbrfloats:", floats), "--wrap=none", "--markdown-headings=atx",
                 paste0("--lua-filter=", word_file("tex2rmd.lua"))))
   if (file.exists("_checks.txt")) flags <- c(flags, read("_checks.txt"))
   unlink("_checks.txt")
@@ -200,12 +214,12 @@ build_submission <- function(path = ".", main = "main.tex",
     if (length(arg("authorname", 1)))
       ids <- clean_ids(arg("authorname", 1), arg("affiliation", 2), arg("corresponding", 3))
   }
-  check_rules(e, list(
+  check_rules(e, j = j, p = list(
     title = meta$title, abstract = meta$abstract, docx = ms, text = all, ids = ids, highlights = hl,
     keywords = if (length(kw)) strsplit(kw[1], "[;,]")[[1]],
     bios = if (file.exists("biographies.tex")) count_bios(gsub("\\\\textbf\\{([^}]*)\\}", "**\\1**", inside("biographies.tex"))),
     pictures = list.files(out, "^Figure_", full.names = TRUE)))
-  finish_checks(e, getwd(), normalizePath(out), open_report)
+  finish_checks(e, getwd(), normalizePath(out), j, open_report)
 }
 
 # Small helpers ----------------------------------------------------------------
@@ -223,6 +237,8 @@ docx_text <- function(docx) {
   x <- sub(paste0("^ *: (", cap, ".*)$"), "\\1", x)
   x <- sub(paste0("^\\[(", cap, ".*)\\]$"), "\\1", x)
   x <- x[!(grepl(paste0("^", cap), x) & duplicated(x))]
+  # "[Insert Table 1 about here]" is no text and no mention of the table
+  x <- x[!grepl("^\\s*\\[Insert (Table|Figure) [A-Z0-9.]+ about here\\]$", x)]
   paste(x, collapse = "\n")
 }
 
@@ -257,7 +273,7 @@ find_manuscript <- function(path, main, overwrite = TRUE, check_structure = TRUE
     if (check_structure) check_project(look, main)
     # The Word files and the report are made again, so they do not count as changes
     replace_folder(dir, overwrite, function(d) length(Sys.glob(file.path(d, c("", "*"), main))) > 0,
-                   ignore = "(^|/)(submission/|figures/Figure_|JBR_report\\.html$)")
+                   ignore = "(^|/)(submission/|figures/Figure_|[A-Z]+_report\\.html$)")
     utils::unzip(path, exdir = dir)
     write_record(dir)
     path <- dir

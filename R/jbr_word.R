@@ -13,6 +13,7 @@
 #'   citation style. The defaults are JBR's layout and APA 7.
 #' @param open_report Open `JBR_report.html` after knitting? By default it opens
 #'   when there are warnings. See [build_submission()].
+#' @param template The journal. Only `"JBR"` is ready: see [journal_templates()].
 #' @param ... Passed on to [bookdown::word_document2()].
 #'
 #' @return An R Markdown output format.
@@ -20,9 +21,11 @@
 #' @examples
 #' jbr_word()
 jbr_word <- function(number_sections = TRUE, check = TRUE,
-                     reference_docx = NULL, csl = NULL, open_report = NULL, ...) {
-  if (is.null(reference_docx)) reference_docx <- word_file("jbr-reference.docx")
-  if (is.null(csl)) csl <- word_file("apa.csl")
+                     reference_docx = NULL, csl = NULL, open_report = NULL,
+                     template = "JBR", ...) {
+  j <- get_journal(template)
+  if (is.null(reference_docx)) reference_docx <- word_file(j$reference_docx)
+  if (is.null(csl)) csl <- word_file(j$csl)
   format <- bookdown::word_document2(
     reference_docx = reference_docx, number_sections = number_sections, global_numbering = TRUE,
     pandoc_args = c("--csl", rmarkdown::pandoc_path_arg(csl), "--citeproc",
@@ -40,7 +43,7 @@ jbr_word <- function(number_sections = TRUE, check = TRUE,
     before <- format$post_processor
     format$post_processor <- function(metadata, input_file, output_file, clean, verbose) {
       if (is.function(before)) output_file <- before(metadata, input_file, output_file, clean, verbose)
-      check_knitted(metadata, input_file, output_file, home, open_report)
+      check_knitted(metadata, input_file, output_file, home, j, open_report)
       output_file
     }
   }
@@ -48,7 +51,7 @@ jbr_word <- function(number_sections = TRUE, check = TRUE,
 }
 
 # Checks that can be made on a knitted manuscript
-check_knitted <- function(meta, md_file, docx, home, open_report = NULL) {
+check_knitted <- function(meta, md_file, docx, home, j, open_report = NULL) {
   e   <- new_checks()
   all <- docx_text(docx)
   src <- paste(read(md_file), collapse = "\n")
@@ -80,12 +83,12 @@ check_knitted <- function(meta, md_file, docx, home, open_report = NULL) {
       file.copy(g, file.path(home, "figures", paste0("Figure_", sub("^!\\[Figure ([0-9]+):.*", "\\1", f),
                                                     ".", tools::file_ext(g))), overwrite = TRUE)
   }
-  check_rules(e, list(
+  check_rules(e, j = j, p = list(
     title = meta$title, title_page_title = t$title, abstract = meta$abstract, keywords = as.character(meta$keywords),
     docx = docx, text = all, highlights = hl,
     ids = if (length(t$authors)) clean_ids(unlist(lapply(t$authors, `[[`, "name")),
                                            unlist(lapply(t$affiliations, `[[`, "address")), t$corresponding$email),
     bios = if (!is.null(b <- side("biographies.Rmd"))) count_bios(b),
     pictures = list.files(file.path(home, "figures"), "^Figure_", full.names = TRUE)))
-  finish_checks(e, home, basename(docx), open_report)
+  finish_checks(e, home, basename(docx), j, open_report)
 }
