@@ -71,6 +71,14 @@ Inline mathematics such as $\beta_1 > 0$ also works.
 
 Table \@ref(tab:descriptives) reports the descriptive statistics, and Figure \@ref(fig:main-effect) shows the main effect. You can also print numbers straight from R, so the text always matches the analysis: the sample size is `r nrow(mtcars)`.
 
+::: {custom-style="Float Marker"}
+[Insert Table \@ref(tab:descriptives) about here]
+:::
+
+::: {custom-style="Float Marker"}
+[Insert Figure \@ref(fig:main-effect) about here]
+:::
+
 # General discussion
 
 ## Theoretical implications
