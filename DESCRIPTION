@@ -1,6 +1,6 @@
 Package: jbrsubmit
 Title: Write in LaTeX, Submit to the Journal of Business Research in Word
-Version: 0.3.0
+Version: 0.4.0
 Authors@R: person("Qijia", "Liao", email = "241237253+qijialiv-cell@users.noreply.github.com", role = c("aut", "cre"))
 Description: Provides a LaTeX manuscript template with one file per section,
     which works in 'Overleaf', and converts it into the separate Word files

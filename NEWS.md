@@ -1,3 +1,10 @@
+# jbrsubmit 0.4.0
+
+* All tables and figures now go to the end of the Word file, one per page, wherever they are in LaTeX. The text keeps "[Insert Table 1 about here]". Use `floats = "in_text"` to leave them in place.
+* New in the template: `\insertabout{}` sets where that line goes, and `[H]` stops tables and figures from floating in Overleaf.
+* New argument `template = "JBR"`. JACR, JM and IJRM are listed as under construction: see `journal_templates()`.
+* Papers that use `\bibliography{}` get their "References" heading.
+
 # jbrsubmit 0.3.0
 
 * `build_submission()` stops at the start when a project does not have the template's structure, and lists what to correct in Overleaf. Use `check_structure = FALSE` to convert it anyway.

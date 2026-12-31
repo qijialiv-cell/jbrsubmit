@@ -35,6 +35,7 @@ flowchart TB
 ## What you get
 
 - **A flat template.** One folder, one file per section (`01-introduction.tex`, `02-theory.tex`, ...), with APA 7 citations.
+- **No floating tables or figures.** Wherever you put them in Overleaf, they go to the end of the Word file, one per page. The text keeps "[Insert Table 1 about here]".
 - **Separate Word files.** Anonymised manuscript, title page, highlights, biographies and numbered figures.
 - **An automatic report.** `JBR_report.html` compares your paper with JBR's guide: abstract, keywords, length, highlights, author names and references. Problems are warnings, not errors, so you decide what to change.
 - **Easy to use with AI assistants.** Everything is plain text on your own computer, so tools such as Claude Code or GitHub Copilot can read the whole project, edit it and run the checks again. That is harder to do inside an online editor. JBR asks you to declare such use, and the template has a section for it.
@@ -73,6 +74,34 @@ The Word files are in the `submission` folder.
 In RStudio, choose **File > New File > R Markdown > From Template > JBR manuscript (Word)**. Write, then press **Knit**.
 
 Need a reminder? Run `jbr_help()`.
+
+### Journals
+
+Choose the journal with `template`. JBR is the default:
+
+```r
+create_manuscript("my-paper", overleaf_zip = TRUE, template = "JBR")
+build_submission("path/to/downloaded.zip", template = "JBR")
+```
+
+| `template` | Journal | Status |
+|---|---|---|
+| `"JBR"` | Journal of Business Research | Ready |
+| `"JACR"` | Journal of the Association for Consumer Research | Under construction |
+| `"JM"` | Journal of Marketing | Under construction |
+| `"IJRM"` | International Journal of Research in Marketing | Under construction |
+
+## What's new
+
+| Version | Main changes |
+|---|---|
+| **0.4.0** | Tables and figures move to the end of the Word file. New `template` argument for more journals. |
+| **0.3.0** | Checks the project structure first and says what to correct in Overleaf. Running a command again replaces the earlier version, with a backup if you had changed it. |
+| **0.1.2** | Fixes an error on Windows with spaces in file or folder names. |
+| **0.1.1** | Fixes numbered equations with recent versions of Pandoc. |
+| **0.1.0** | First version. |
+
+Details are in [Releases](https://github.com/qijialiv-cell/jbrsubmit/releases) and [NEWS.md](NEWS.md). Found a problem? [Open an issue](https://github.com/qijialiv-cell/jbrsubmit/issues).
 
 ## Good to know
 

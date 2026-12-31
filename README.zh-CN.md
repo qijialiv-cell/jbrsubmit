@@ -35,6 +35,7 @@ flowchart TB
 ## 你会得到什么
 
 - **扁平的模板结构。** 所有文件都在一个文件夹里，每个章节一个文件（`01-introduction.tex`、`02-theory.tex` 等），默认使用 APA 第 7 版引用格式。
+- **表格和图片不再乱跑。** 不管你在 Overleaf 里把它们放在哪里，在 Word 中都会统一移到文末，每页一个；正文中保留 “[Insert Table 1 about here]” 标记。
 - **分开的 Word 文件。** 匿名稿件、标题页、研究亮点、作者简介，以及编好号的图片。
 - **自动生成的报告。** `JBR_report.html` 会对照 JBR 的投稿指南，检查摘要、关键词、篇幅、研究亮点、作者信息和参考文献。发现的问题只是警告，不是报错，改不改由你决定。
 - **方便配合 AI 助手使用。** 所有内容都是你电脑上的纯文本，Claude Code、GitHub Copilot 等工具可以读取整个项目、修改内容并重新检查，这在在线编辑器里较难做到。JBR 要求声明此类使用，模板中已有相应章节。
@@ -73,6 +74,34 @@ build_submission("path/to/downloaded.zip")
 在 RStudio 中选择 **File > New File > R Markdown > From Template > JBR manuscript (Word)**，写好后点击 **Knit**。
 
 忘记步骤时，运行 `jbr_help()` 即可查看。
+
+### 期刊模板
+
+用 `template` 参数选择期刊，默认是 JBR：
+
+```r
+create_manuscript("my-paper", overleaf_zip = TRUE, template = "JBR")
+build_submission("path/to/downloaded.zip", template = "JBR")
+```
+
+| `template` | 期刊 | 状态 |
+|---|---|---|
+| `"JBR"` | Journal of Business Research | 可用 |
+| `"JACR"` | Journal of the Association for Consumer Research | 开发中 |
+| `"JM"` | Journal of Marketing | 开发中 |
+| `"IJRM"` | International Journal of Research in Marketing | 开发中 |
+
+## 更新记录
+
+| 版本 | 主要更新 |
+|---|---|
+| **0.4.0** | 表格和图片统一移到 Word 文末；新增 `template` 参数，为支持更多期刊做准备。 |
+| **0.3.0** | 先检查项目结构，并说明要在 Overleaf 中修改什么；重复运行会替换旧版本，改过的旧版本会自动备份。 |
+| **0.1.2** | 修复 Windows 上文件名或文件夹名含空格时的错误。 |
+| **0.1.1** | 修复新版 Pandoc 下带编号公式的转换错误。 |
+| **0.1.0** | 首个版本。 |
+
+详细内容见 [Releases](https://github.com/qijialiv-cell/jbrsubmit/releases) 和 [NEWS.md](NEWS.md)。发现问题？欢迎[提交 issue](https://github.com/qijialiv-cell/jbrsubmit/issues)。
 
 ## 注意事项
 
