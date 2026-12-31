@@ -34,6 +34,9 @@ test_that("the untouched template builds with nothing to fix", {
   expect_match(txt, "Fornell and Larcker (1981) propose", fixed = TRUE)
   expect_match(txt, "Table A.1 in Appendix A", fixed = TRUE)
   expect_match(txt, "Equation (1) shows", fixed = TRUE)
+  read <- docx_text(file.path(p, "submission", "Manuscript_anonymised.docx"))
+  for (x in c("Table 1: ", "Figure 1: ", "Table A.1: "))
+    expect_length(gregexpr(paste0("(?m)^", x), read, perl = TRUE)[[1]], 1)
 })
 
 test_that("an Overleaf zip can be built directly", {
@@ -141,4 +144,21 @@ test_that("each broken rule gives an R warning, and a report is written", {
 test_that("the guide is shown", {
   expect_message(jbr_help(), "create_manuscript")
   expect_message(.onAttach(), "jbr_help", class = "packageStartupMessage")
+})
+
+test_that("numbered equations of each kind are converted", {
+  skip_if_not(rmarkdown::pandoc_available("3.0"))
+  p <- new_paper()
+  add(p, "04-results.tex", paste(
+    "\n\\begin{align}\na &= b \\\\\nc &= d \\label{eq:al}\n\\end{align}\nSee \\eqref{eq:al}.",
+    "\n\\begin{equation}\n\\begin{aligned}\ne &= f \\\\\ng &= h\n\\end{aligned}\n\\label{eq:inner}\n\\end{equation}\nThen \\eqref{eq:inner}.",
+    "\n\\begin{gather}\nk = l \\label{eq:ga}\n\\end{gather}\nLast \\eqref{eq:ga}.",
+    "\n\\begin{equation*}\nq = r\n\\end{equation*}\n\\[ s = t \\]\n$$ u = v $$\n"))
+  expect_false("WARNING" %in% build(p)$status)
+  txt <- word(p)
+  for (x in c("See (2).", "Then (3).", "Last (4).", "(A.1)")) expect_match(txt, x, fixed = TRUE)
+  xml <- file.path(tempfile("x"), "word", "document.xml")
+  utils::unzip(file.path(p, "submission", "Manuscript_anonymised.docx"), "word/document.xml", exdir = dirname(dirname(xml)))
+  xml <- paste(readLines(xml, warn = FALSE, encoding = "UTF-8"), collapse = "")
+  expect_false(grepl("\\\\(begin|end|label|tag|qquad)", xml))      # no LaTeX left as text
 })
