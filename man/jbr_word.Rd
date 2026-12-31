@@ -10,6 +10,7 @@ jbr_word(
   reference_docx = NULL,
   csl = NULL,
   open_report = NULL,
+  template = "JBR",
   ...
 )
 }
@@ -25,6 +26,8 @@ citation style. The defaults are JBR's layout and APA 7.}
 
 \item{open_report}{Open \code{JBR_report.html} after knitting? By default it opens
 when there are warnings. See \code{\link[=build_submission]{build_submission()}}.}
+
+\item{template}{The journal. Only \code{"JBR"} is ready: see \code{\link[=journal_templates]{journal_templates()}}.}
 
 \item{...}{Passed on to \code{\link[bookdown:html_document2]{bookdown::word_document2()}}.}
 }

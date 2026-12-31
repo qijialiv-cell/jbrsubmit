@@ -11,7 +11,9 @@ build_submission(
   csl = NULL,
   open_report = NULL,
   overwrite = getOption("jbrsubmit.overwrite", TRUE),
-  check_structure = TRUE
+  check_structure = TRUE,
+  floats = NULL,
+  template = "JBR"
 )
 }
 \arguments{
@@ -34,6 +36,15 @@ earlier folder? If you changed anything in it, it is kept as a backup. See
 \item{check_structure}{Stop with an explanation when the project does not
 have the template's structure? \code{FALSE} converts it as it is, and parts may
 be missing in Word.}
+
+\item{floats}{Where tables and figures go in Word. \code{"end"} moves them all
+behind the references, one per page, and leaves "\[Insert Table 1 about
+here\]" in the text. \code{"in_text"} leaves them where they are in LaTeX.
+By default, what the journal asks.
+Those in an appendix always stay there.}
+
+\item{template}{The journal, by its short name. Only \code{"JBR"} is ready. The
+others are under construction: see \code{\link[=journal_templates]{journal_templates()}}.}
 }
 \value{
 Invisibly, a data frame with one row per check: \code{status} ("OK",

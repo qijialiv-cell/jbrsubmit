@@ -8,6 +8,7 @@ create_manuscript(
   path,
   overleaf_zip = FALSE,
   overwrite = getOption("jbrsubmit.overwrite", TRUE),
+  template = "JBR",
   ...
 )
 }
@@ -22,6 +23,9 @@ If you changed anything in it, the earlier version is kept beside the new
 one with "-backup-" and the time in its name. Folders that are not
 manuscripts are never replaced. To be asked for another name instead, use
 \code{FALSE}, or set \code{options(jbrsubmit.overwrite = FALSE)} for good.}
+
+\item{template}{The journal, by its short name. Only \code{"JBR"} is ready. The
+others are under construction: see \code{\link[=journal_templates]{journal_templates()}}.}
 
 \item{...}{Not used. Needed by RStudio's New Project window.}
 }
