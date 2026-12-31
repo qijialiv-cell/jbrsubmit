@@ -198,7 +198,8 @@ count_words <- function(x) length(grep("[[:alnum:]]", strsplit(paste(x, collapse
 docx_text <- function(docx) {
   tmp <- tempfile(fileext = ".txt")
   on.exit(unlink(tmp))
-  rmarkdown::pandoc_convert(normalizePath(docx), to = "plain", output = tmp, options = c("--wrap=none", "--quiet"))
+  # "from" is needed: with a space in the path, Windows passes a short name ending in .DOC
+  rmarkdown::pandoc_convert(normalizePath(docx), from = "docx", to = "plain", output = tmp, options = c("--wrap=none", "--quiet"))
   # Pandoc versions write captions differently, once or twice: keep each one once
   x <- read(tmp)
   cap <- "(Table|Figure) ([A-Z]\\.)?[0-9]+: "
