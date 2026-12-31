@@ -247,3 +247,87 @@ test_that("extra and emptied sections are accepted", {
   writeLines("", file.path(p, "07-ai-declaration.tex"))
   expect_false("WARNING" %in% build(p)$status)
 })
+
+test_that("tables and figures move to the end and leave a marker", {
+  skip_if_not(rmarkdown::pandoc_available("3.0"))
+  p <- new_paper()
+  add(p, "03-method.tex", paste0(
+    "\n\\begin{table}[t]\\caption{Sample.}\\label{tab:in_text}\\begin{tabular}{lc}\\toprule a & b\\\\\\midrule 1 & 2\\\\",
+    "\\bottomrule\\end{tabular}\\end{table}\n\\emph{Note.} Kept with it.\n\nSee Table~\\ref{tab:in_text} and Figure~\\ref{fig:two}.\n",
+    "\n\\begin{figure}[t]\\includegraphics{figure-main-effect.png}\\caption{Second.}\\label{fig:two}\\end{figure}\n\nLast words.\n"))
+  # without \insertabout the marker follows the first mention
+  f <- file.path(p, "04-results.tex"); writeLines(grep("insertabout", readLines(f), invert = TRUE, value = TRUE), f)
+  at <- function(x, txt) { i <- regexpr(x, txt, fixed = TRUE)[1]; expect_gt(i, 0, label = x); i }
+
+  expect_false("WARNING" %in% build(p)$status)
+  txt <- word(p)
+  order <- vapply(c("[Insert Table 1 about here]", "See Table 1 and Figure 1.", "[Insert Figure 1 about here]", "Last words.",
+                    "Table 2 reports", "[Insert Table 2 about here]", "[Insert Figure 2 about here]", "\nReferences",
+                    "Sample.", "Kept with it.", "Descriptive statistics and correlations.", "Second.", "Main effect of X",
+                    "Appendix A. Measurement items"), at, 1L, txt = txt)
+  expect_false(is.unsorted(order))
+  expect_length(gregexpr("[Insert Table 2", txt, fixed = TRUE)[[1]], 1)
+
+  # every table, every figure and the appendix start a new page
+  d <- tempfile("x")
+  utils::unzip(file.path(p, "submission", "Manuscript_anonymised.docx"), "word/document.xml", exdir = d)
+  xml <- paste(readLines(file.path(d, "word", "document.xml"), warn = FALSE, encoding = "UTF-8"), collapse = "")
+  tail <- sub(".*>References<", "", xml)
+  expect_length(gregexpr('w:type="page"', tail, fixed = TRUE)[[1]], 5)
+  expect_false(grepl("newpage", xml, fixed = TRUE))
+
+  build(p, floats = "in_text")
+  txt <- word(p)
+  expect_false(grepl("about here", txt))
+  expect_lt(at("Sample.", txt), at("Last words.", txt))
+})
+
+test_that("a marker does not count as mentioning a table", {
+  skip_if_not(rmarkdown::pandoc_available("3.0"))
+  p <- new_paper()
+  writeLines("\\section{Results}\\label{sec:results}\nFigure~\\ref{fig:main}.\n\n\\insertabout{Table~\\ref{tab:descriptives}}",
+             file.path(p, "04-results.tex"))
+  r <- build(p)
+  expect_true(any(r$status == "WARNING" & grepl("Never mentioned: Table 1", r$found)))
+  expect_match(word(p), "[Insert Table 1 about here]", fixed = TRUE)
+})
+
+test_that("the BibTeX commands give a References heading", {
+  skip_if_not(rmarkdown::pandoc_available("3.0"))
+  p <- new_paper()
+  f <- file.path(p, "main.tex")
+  writeLines(sub("\\printbibliography[title=References]", "\\bibliographystyle{apalike}\n\\bibliography{references}",
+                 readLines(f), fixed = TRUE), f)
+  build(p)
+  expect_match(word(p), "\nReferences\n", fixed = TRUE)
+})
+
+test_that("templates can be chosen, and unfinished ones say so", {
+  t <- journal_templates()
+  expect_equal(t$status[t$template == "JBR"], "ready")
+  expect_true(all(c("JACR", "JM", "IJRM") %in% t$template[t$status == "under construction"]))
+  expect_equal(get_journal("jbr")$id, "JBR")
+  expect_equal(get_journal("Journal of Business Research")$id, "JBR")
+
+  p <- tempfile("paper")
+  expect_error(create_manuscript(p, template = "JM"), "Journal of Marketing) is under construction", fixed = TRUE)
+  expect_false(file.exists(p))
+  expect_error(create_manuscript(p, template = "XYZ"), "no template \"XYZ\"", fixed = TRUE)
+  expect_error(build_submission(new_paper(), template = "IJRM"), "under construction")
+  expect_error(jbr_word(template = "JACR"), "under construction")
+})
+
+test_that("a new journal needs only an entry with its own limits", {
+  skip_if_not(rmarkdown::pandoc_available("3.0"))
+  p <- new_paper()
+  build(p)
+  j <- list(id = "NEW", name = "New Journal", abstract_words = 10, keywords = c(1, 2))      # no other rules
+  e <- new_checks()
+  docx <- file.path(p, "submission", "Manuscript_anonymised.docx")
+  check_rules(e, list(title = "T", abstract = strrep("word ", 12), keywords = c("a", "b", "c"), text = docx_text(docx),
+                      docx = docx, ids = "Nobody Here", pictures = character()), j)
+  w <- e$results[e$results$status == "WARNING", ]
+  expect_setequal(w$topic, c("Abstract", "Keywords"))
+  expect_setequal(w$rule, c("At most 10 words", "1 to 2"))
+  expect_false(any(grepl("Length|Highlights|Competing", e$results$topic)))
+})
