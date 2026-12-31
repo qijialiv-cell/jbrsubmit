@@ -199,7 +199,13 @@ docx_text <- function(docx) {
   tmp <- tempfile(fileext = ".txt")
   on.exit(unlink(tmp))
   rmarkdown::pandoc_convert(normalizePath(docx), to = "plain", output = tmp, options = c("--wrap=none", "--quiet"))
-  paste(read(tmp), collapse = "\n")
+  # Pandoc versions write captions differently, once or twice: keep each one once
+  x <- read(tmp)
+  cap <- "(Table|Figure) ([A-Z]\\.)?[0-9]+: "
+  x <- sub(paste0("^ *: (", cap, ".*)$"), "\\1", x)
+  x <- sub(paste0("^\\[(", cap, ".*)\\]$"), "\\1", x)
+  x <- x[!(grepl(paste0("^", cap), x) & duplicated(x))]
+  paste(x, collapse = "\n")
 }
 
 # Names, first two parts of each address, and email: what reviewers must not see
