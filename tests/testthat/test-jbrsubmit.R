@@ -7,7 +7,7 @@ build <- function(...) suppressWarnings(suppressMessages(build_submission(...)))
 add   <- function(p, file, text) cat(text, file = file.path(p, file), append = TRUE)
 word  <- function(p) {
   f <- tempfile(fileext = ".txt")
-  rmarkdown::pandoc_convert(normalizePath(file.path(p, "submission", "Manuscript_anonymised.docx")),
+  rmarkdown::pandoc_convert(normalizePath(file.path(p, "submission", "Manuscript_anonymised.docx")), from = "docx",
                             to = "plain", output = f, options = c("--wrap=none", "--quiet"))
   gsub("\u00a0", " ", paste(readLines(f, encoding = "UTF-8"), collapse = "\n"))   # non-breaking spaces
 }
@@ -161,4 +161,16 @@ test_that("numbered equations of each kind are converted", {
   utils::unzip(file.path(p, "submission", "Manuscript_anonymised.docx"), "word/document.xml", exdir = dirname(dirname(xml)))
   xml <- paste(readLines(xml, warn = FALSE, encoding = "UTF-8"), collapse = "")
   expect_false(grepl("\\\\(begin|end|label|tag|qquad)", xml))      # no LaTeX left as text
+})
+
+test_that("spaces in folder names and short Windows file names work", {
+  skip_if_not(rmarkdown::pandoc_available("3.0"))
+  p <- file.path(tempfile("my folder "), "my paper")
+  suppressMessages(capture.output(create_manuscript(p, overleaf_zip = TRUE)))
+  expect_false("WARNING" %in% build(p)$status)
+  unlink(p, recursive = TRUE)
+  expect_false("WARNING" %in% build(paste0(p, ".zip"))$status)
+  short <- file.path(tempdir(), "MANUSC~1.DOC")       # what Windows may pass on
+  file.copy(file.path(p, "submission", "Manuscript_anonymised.docx"), short, overwrite = TRUE)
+  expect_match(docx_text(short), "Table 1: ", fixed = TRUE)
 })
