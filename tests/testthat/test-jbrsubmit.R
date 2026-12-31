@@ -16,7 +16,7 @@ test_that("a new manuscript is created and nothing is overwritten", {
   p <- new_paper()
   expect_true(all(file.exists(file.path(p, c("main.tex", "01-introduction.tex", "references.bib", "build.R")))))
   expect_length(list.files(p, "\\.Rproj$"), 1)
-  expect_error(create_manuscript(p), "not empty")
+  expect_error(create_manuscript(p, overwrite = FALSE), "already exists")
 })
 
 test_that("the untouched template builds with nothing to fix", {
@@ -45,7 +45,7 @@ test_that("an Overleaf zip can be built directly", {
   unlink(p, recursive = TRUE)
   expect_false("WARNING" %in% build(paste0(p, ".zip"))$status)
   expect_true(file.exists(file.path(p, "submission", "Manuscript_anonymised.docx")))
-  expect_error(build_submission(paste0(p, ".zip")), "already exists")
+  expect_error(build_submission(paste0(p, ".zip"), overwrite = FALSE), "already exists")
 })
 
 test_that("problems are reported", {
@@ -133,7 +133,7 @@ test_that("each broken rule gives an R warning, and a report is written", {
   add(p, "00-abstract.tex", strrep("word ", 150))
   add(p, "02-theory.tex", strrep(paste0("\n\n", strrep("Lorem ipsum dolor sit amet. ", 60)), 60))
   unlink(file.path(p, c("references.bib", "06-conclusion.tex")))
-  got <- testthat::capture_warnings(suppressMessages(build_submission(p)))
+  got <- testthat::capture_warnings(suppressMessages(build_submission(p, check_structure = FALSE)))
   for (x in c("Abstract: 209 words", "At most 150 words", "Keywords: 8 keywords", "Remove at least 2", "Length: pages",
               "Length: words", "reference file not found", "06-conclusion.tex"))
     expect_true(any(grepl(x, got, fixed = TRUE)), label = x)
@@ -173,4 +173,77 @@ test_that("spaces in folder names and short Windows file names work", {
   short <- file.path(tempdir(), "MANUSC~1.DOC")       # what Windows may pass on
   file.copy(file.path(p, "submission", "Manuscript_anonymised.docx"), short, overwrite = TRUE)
   expect_match(docx_text(short), "Table 1: ", fixed = TRUE)
+})
+
+test_that("running it again replaces the earlier version and keeps changes", {
+  top <- tempfile("again"); dir.create(top)
+  p <- file.path(top, "my-paper")
+  make <- function(...) suppressMessages(capture.output(create_manuscript(p, overleaf_zip = TRUE, ...)))
+  make(); make()
+  expect_setequal(list.files(top), c("my-paper", "my-paper.zip"))       # untouched: no backup
+
+  add(p, "01-introduction.tex", "\nMy own text.")
+  expect_message(capture.output(create_manuscript(p, overleaf_zip = TRUE)), "kept as")
+  old <- list.files(top, "backup", full.names = TRUE)
+  expect_length(old, 1)
+  expect_true(any(grepl("My own text", readLines(file.path(old, "01-introduction.tex")))))
+  expect_false(any(grepl("My own text", readLines(file.path(p, "01-introduction.tex")))))
+
+  writeLines("from Overleaf", paste0(p, ".zip"))                        # a zip we did not make
+  make()
+  expect_length(list.files(top, "backup.*zip$"), 1)
+
+  other <- file.path(top, "photos"); dir.create(other); file.create(file.path(other, "a.jpg"))
+  expect_error(create_manuscript(other), "not a jbrsubmit manuscript")
+  expect_true(file.exists(file.path(other, "a.jpg")))
+  old <- setwd(p); on.exit(setwd(old))
+  expect_error(create_manuscript(p), "working inside")
+})
+
+test_that("a newer Overleaf zip replaces the unpacked folder", {
+  skip_if_not(rmarkdown::pandoc_available("3.0"))
+  p <- new_paper(overleaf_zip = TRUE)
+  z <- file.path(tempfile("dl"), "paper.zip"); dir.create(dirname(z)); file.copy(paste0(p, ".zip"), z)
+  build(z); build(z)
+  expect_setequal(list.files(dirname(z)), c("paper", "paper.zip"))
+  add(file.path(dirname(z), "paper"), "04-results.tex", "\nEdited here.")
+  build(z)
+  expect_length(list.files(dirname(z), "backup"), 1)
+})
+
+test_that("a project with another structure is refused with instructions", {
+  d <- tempfile("proj"); dir.create(file.path(d, "sections"), recursive = TRUE)
+  writeLines(c("\\documentclass{article}", "\\title{T}", "\\begin{document}", "\\input{sections/intro}",
+               "\\input{method}", "\\input{gone}", "\\end{document}"), file.path(d, "proposal.tex"))
+  writeLines("\\section{I}", file.path(d, "sections", "intro.tex"))
+  writeLines("\\section{M}", file.path(d, "method.tex"))
+  msg <- tryCatch(build_submission(d), error = conditionMessage)
+  for (x in c("rename it to main.tex", "sections/intro.tex", "gone.tex", "method.tex", "references.bib is missing",
+              "title-page.tex is missing", "abstract environment", "printbibliography", "check_structure = FALSE"))
+    expect_match(msg, x, fixed = TRUE)
+  expect_false(dir.exists(file.path(d, "submission")))
+  expect_equal(structure_problems(new_paper()), character())
+})
+
+test_that("a refused zip leaves the earlier version alone", {
+  skip_if_not(rmarkdown::pandoc_available("3.0"))
+  p <- new_paper(overleaf_zip = TRUE)
+  z <- paste0(p, ".zip")
+  unlink(p, recursive = TRUE)
+  build(z)
+  bad <- tempfile("bad"); dir.create(bad); writeLines("\\documentclass{article}", file.path(bad, "paper.tex"))
+  unlink(z); zip::zip(z, files = "paper.tex", root = bad)
+  expect_error(build_submission(z), "rename it to main.tex", fixed = TRUE)
+  expect_true(file.exists(file.path(p, "submission", "Manuscript_anonymised.docx")))
+  expect_length(list.files(dirname(p), paste0(basename(p), "-backup")), 0)
+})
+
+test_that("extra and emptied sections are accepted", {
+  skip_if_not(rmarkdown::pandoc_available("3.0"))
+  p <- new_paper()
+  m <- readLines(file.path(p, "main.tex"))
+  writeLines(sub("\\input{04-results}", "\\input{04-results}\n\\input{04b-study-2}", m, fixed = TRUE), file.path(p, "main.tex"))
+  writeLines("\\section{Study 2}\nMore.", file.path(p, "04b-study-2.tex"))
+  writeLines("", file.path(p, "07-ai-declaration.tex"))
+  expect_false("WARNING" %in% build(p)$status)
 })
