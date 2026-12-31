@@ -69,6 +69,11 @@ local function tagged(blocks, id, k)
   return inl
 end
 
+local function is_references(b)
+  return b.t == "RawBlock" and b.format ~= "markdown" and
+    (b.text:match("\\printbibliography") or b.text:match("\\bibliography%s*{")) ~= nil
+end
+
 local names = { tab = "Table ", fig = "Figure ", eq = "Equation ", sec = "Section " }
 
 local function resolve(target, with_name)
@@ -123,7 +128,7 @@ local convert = {
 
   Para = function(p)
     local w = first_word(p)
-    if w:match("^APPENDIXMARK") then return {} end
+    if w:match("^APPENDIXMARK") or w == "FLOATMARK" then return {} end
     if w == "TABLENOTEMARK" then
       p.content:remove(1)
       if p.content[1] and p.content[1].t == "Space" then p.content:remove(1) end
@@ -209,7 +214,7 @@ local convert = {
     if r.text:match("^\\newpage") or r.text:match("^\\clearpage") or r.text:match("^\\pagebreak") then
       return rawblock("\\newpage")
     end
-    if r.text:match("^\\printbibliography") or r.text:match("^\\bibliography{") then
+    if is_references(r) then
       return { rawblock("# References {-}"), rawblock("::: {#refs}\n:::") }
     end
     unknown(r.text)
@@ -226,10 +231,141 @@ local convert = {
   end,
 }
 
+-- Tables and figures go to the end: references, then one table per page, then one
+-- figure per page, then any appendix. The text keeps "[Insert Table 1 about here]",
+-- where the item stood, where \insertabout{} says, or after its first mention.
+
+local function is_break(b)
+  return b.t == "RawBlock" and (b.text:match("^\\newpage") or b.text:match("^\\clearpage") or
+                                b.text:match("^\\pagebreak")) ~= nil
+end
+
+-- Returns "tab" or "fig" and the label for a captioned table or figure
+local function float_of(b)
+  local k, captioned
+  if b.t == "Figure" then k, captioned = "fig", true
+  elseif b.t == "Table" then k, captioned = "tab", #b.caption.long > 0
+  elseif b.t == "Div" and b.content[1] and b.content[1].t == "Table" then
+    k, captioned = "tab", #b.content[1].caption.long > 0
+  end
+  if not k or (b.identifier == "" and not captioned) then return nil end
+  if b.identifier == "" then
+    auto = auto + 1
+    b.identifier = k .. ":unlabelled-" .. auto
+    kind[b.identifier] = k
+    note("a " .. (k == "tab" and "table" or "figure") .. " has a caption but no \\label")
+  end
+  return k, b.identifier
+end
+
+local function mentions(b)             -- labels that a block refers to, in order
+  local out = pandoc.List()
+  local function add(s) for t in s:gmatch("[^,%s]+") do out:insert(t) end end
+  pandoc.Div({ b }):walk({
+    traverse = "topdown",
+    Link = function(l) if l.attributes["reference"] then add(l.attributes["reference"]) end end,
+    RawInline = function(r)
+      local cmd, t = r.text:match("^\\(%a*ref)%*?{([^}]+)}")
+      if cmd then add(t) end
+    end,
+  })
+  return out
+end
+
+local function marker(id)
+  local k = kind[id]
+  return { rawblock('::: {custom-style="Float Marker"}'),
+           pandoc.Para({ raw("&#91;Insert " .. names[k] .. "\\@ref(" .. k .. ":" .. clean(id) .. ") about here&#93;") }),
+           rawblock(":::") }
+end
+
+local function floats_to_end(blocks)
+  blocks = blocks:filter(function(b)   -- layout commands would separate what belongs together
+    local cmd = b.t == "RawBlock" and b.text:match("^\\(%a+)")
+    return not (cmd and harmless[cmd]) or is_break(b) or is_references(b)
+  end)
+  local found = { tab = pandoc.List(), fig = pandoc.List() }
+  local moved, done = {}, {}           -- label -> true: is moved; already has its marker
+  local text, at_refs = pandoc.List(), nil
+
+  local i = 1
+  while i <= #blocks do                -- take the floats out, with the note under a table
+    local b = blocks[i]
+    local k, id = float_of(b)
+    if k and not appendix[id] then
+      local group = pandoc.List({ b })
+      local nxt = blocks[i + 1]
+      if k == "tab" and nxt and nxt.t == "Para" then
+        if first_word(nxt) == "TABLENOTEMARK" then group:insert(nxt); i = i + 1
+        elseif pandoc.utils.stringify(nxt):match("^Notes?[%.:]") then
+          nxt.content:insert(1, pandoc.Space()); nxt.content:insert(1, pandoc.Str("TABLENOTEMARK"))
+          group:insert(nxt); i = i + 1
+        end
+      end
+      moved[id] = true
+      found[k]:insert(group)
+      text:insert({ here = id, after_refs = at_refs ~= nil })
+    else
+      if is_references(b) and not at_refs then at_refs = true end
+      text:insert({ block = b })
+    end
+    i = i + 1
+  end
+
+  local function each_marker(ids, out)
+    for _, id in ipairs(ids) do
+      if moved[id] and not done[id] then done[id] = true; out:extend(marker(id)) end
+    end
+  end
+  for _, x in ipairs(text) do          -- \insertabout{} decides first
+    if x.block and x.block.t == "Para" and first_word(x.block) == "FLOATMARK" then
+      x.marks = pandoc.List()
+      each_marker(mentions(x.block), x.marks)
+    end
+  end
+  for _, x in ipairs(text) do          -- then the place where the item stood
+    if x.here then
+      x.marks = pandoc.List()
+      if not x.after_refs then each_marker({ x.here }, x.marks) end
+    end
+  end
+
+  local out, rest, past, in_appendix = pandoc.List(), pandoc.List(), false, false
+  for _, x in ipairs(text) do
+    local to = past and rest or out
+    if x.marks then to:extend(x.marks)
+    else
+      local b = x.block
+      if b.t == "Para" and first_word(b):match("^APPENDIXMARK") then in_appendix = true end
+      if not (is_break(b) and #to > 0 and is_break(to[#to])) then to:insert(b) end
+      if not past and not in_appendix and b.t ~= "Header" then each_marker(mentions(b), to) end
+      if is_references(b) then past = true end
+    end
+  end
+
+  local float_pages = pandoc.List()
+  for _, k in ipairs({ "tab", "fig" }) do
+    for _, group in ipairs(found[k]) do
+      float_pages:insert(rawblock("\\newpage"))
+      float_pages:extend(group)
+    end
+  end
+  if #float_pages == 0 then return blocks end
+  while #rest > 0 and is_break(rest[1]) do rest:remove(1) end
+  if #rest > 0 then rest:insert(1, rawblock("\\newpage")) end
+  out:extend(float_pages)
+  out:extend(rest)
+  return out
+end
+
 return { { Pandoc = function(doc)
   doc = doc:walk({ Math = bare })
   scan(doc)
   doc = doc:walk({ Cite = function(c) c.content = {}; return c end })
+  if doc.meta.jbrfloats and pandoc.utils.stringify(doc.meta.jbrfloats) == "end" then
+    doc.blocks = floats_to_end(doc.blocks)
+  end
+  doc.meta.jbrfloats = nil
   return doc:walk({ Div = convert.Div })
             :walk({ Table = convert.Table, Figure = convert.Figure })
             :walk({ RawBlock = convert.RawBlock, RawInline = convert.RawInline })
