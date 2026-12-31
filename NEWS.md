@@ -1,3 +1,7 @@
+# jbrsubmit 0.1.2
+
+* Fixed an error on Windows when a file or folder name contains a space.
+
 # jbrsubmit 0.1.1
 
 * Fixed `build_submission()` stopping with "'to' must be a finite number" on recent versions of Pandoc.
