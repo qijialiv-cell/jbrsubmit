@@ -14,8 +14,23 @@
 #'   RStudio and interactive R when there are warnings. To turn that off for
 #'   good, set `options(jbrsubmit.open_report = FALSE)`.
 #'
+#' @param overwrite When `path` is a zip that was unpacked before, replace the
+#'   earlier folder? If you changed anything in it, it is kept as a backup. See
+#'   [create_manuscript()].
+#'
+#' @param check_structure Stop with an explanation when the project does not
+#'   have the template's structure? `FALSE` converts it as it is, and parts may
+#'   be missing in Word.
+#'
+#' @section Structure:
+#' All files are in one folder. `main.tex` joins the numbered section files with
+#' `\\input`. These must exist: `main.tex`, `00-abstract.tex`,
+#' `01-introduction.tex`, `references.bib` and `title-page.tex`. Otherwise the
+#' build stops before anything is changed, and the error lists what to correct
+#' in Overleaf.
+#'
 #' @section Checks:
-#' Problems never stop the build. Each one is given as an R warning, and all
+#' Problems with JBR's rules never stop the build. Each one is given as an R warning, and all
 #' results are saved in `JBR_report.html` in the manuscript folder.
 #'
 #' @return Invisibly, a data frame with one row per check: `status` ("OK",
@@ -31,13 +46,15 @@
 #'   build_submission(paper)
 #' }
 build_submission <- function(path = ".", main = "main.tex",
-                             reference_docx = NULL, csl = NULL, open_report = NULL) {
+                             reference_docx = NULL, csl = NULL, open_report = NULL,
+                             overwrite = getOption("jbrsubmit.overwrite", TRUE),
+                             check_structure = TRUE) {
   if (!rmarkdown::pandoc_available("3.0"))
     stop("Pandoc 3.0 or later is needed. Update RStudio, or install it from https://pandoc.org.", call. = FALSE)
   reference_docx <- normalizePath(if (is.null(reference_docx)) word_file("jbr-reference.docx") else reference_docx, mustWork = TRUE)
   csl <- normalizePath(if (is.null(csl)) word_file("apa.csl") else csl, winslash = "/", mustWork = TRUE)
 
-  old <- setwd(find_manuscript(path, main))
+  old <- setwd(find_manuscript(path, main, overwrite, check_structure))
   on.exit(setwd(old), add = TRUE)
   out <- "submission"
   dir.create(out, showWarnings = FALSE)
@@ -229,15 +246,22 @@ find <- function(p, x) regmatches(x, gregexpr(p, x, perl = TRUE))[[1]]
 no_comments <- function(x) paste(sub("(?<!\\\\)%.*$", "", x, perl = TRUE), collapse = "\n")
 
 # Returns the folder that holds the main file, unpacking an Overleaf zip first
-find_manuscript <- function(path, main) {
+find_manuscript <- function(path, main, overwrite = TRUE, check_structure = TRUE) {
   if (!file.exists(path)) stop("Not found: ", path, call. = FALSE)
   if (grepl("\\.zip$", path, ignore.case = TRUE)) {
     dir <- sub("\\.zip$", "", path, ignore.case = TRUE)
-    if (file.exists(dir) && length(list.files(dir)))
-      stop("The folder '", dir, "' already exists. Rename or delete it, or build that folder instead.", call. = FALSE)
+    # Look at the project before touching an earlier version of it
+    look <- tempfile("project")
+    on.exit(unlink(look, recursive = TRUE))
+    utils::unzip(path, exdir = look)
+    if (check_structure) check_project(look, main)
+    # The Word files and the report are made again, so they do not count as changes
+    replace_folder(dir, overwrite, function(d) length(Sys.glob(file.path(d, c("", "*"), main))) > 0,
+                   ignore = "(^|/)(submission/|figures/Figure_|JBR_report\\.html$)")
     utils::unzip(path, exdir = dir)
+    write_record(dir)
     path <- dir
-  }
+  } else if (check_structure) check_project(path, main)
   here <- c(path, list.dirs(path, recursive = FALSE))
   here <- here[file.exists(file.path(here, main))]
   if (!length(here)) stop("No ", main, " in ", path, call. = FALSE)
